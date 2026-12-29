@@ -1,0 +1,11 @@
+{
+  "name": "CapaCut 2D",
+  "short_name": "CapaCut 2D",
+  "description": "Recorta imágenes con pincel en capas PNG transparentes para animación 2D.",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#121318",
+  "theme_color": "#121318",
+  "icons": []
+}

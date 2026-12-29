@@ -1,0 +1,118 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_type:
+        description: "Tipo de compilación (debug o release)"
+        required: true
+        default: "debug"
+        type: choice
+        options:
+          - debug
+          - release
+  push:
+    branches:
+      - main
+    paths:
+      - "www/**"
+      - "package.json"
+      - "capacitor.config.json"
+      - ".github/workflows/build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Obtener código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: "npm"
+
+      - name: Configurar JDK 21 para Android
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias del proyecto
+        run: npm ci --no-audit --no-fund
+
+      - name: Preparar plataforma Android con Capacitor
+        run: |
+          if [ ! -d "android" ]; then
+            npx cap add android
+          else
+            npx cap sync android
+          fi
+
+      - name: Asegurar compatibilidad minSdkVersion (API 24)
+        run: |
+          VARIABLES_FILE="android/variables.gradle"
+          if [ -f "$VARIABLES_FILE" ]; then
+            sed -i 's/minSdkVersion = [0-9]*/minSdkVersion = 24/' "$VARIABLES_FILE"
+          fi
+
+      - name: Compilar APK Debug
+        if: inputs.build_type != 'release'
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Compilar APK Release (sin firma adicional si no hay keystore)
+        if: inputs.build_type == 'release'
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleRelease --stacktrace
+
+      - name: Verificar existencia del APK Debug
+        if: inputs.build_type != 'release'
+        run: |
+          APK_PATH="android/app/build/outputs/apk/debug/app-debug.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: No se generó $APK_PATH"
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Verificar existencia del APK Release
+        if: inputs.build_type == 'release'
+        run: |
+          APK_PATH="android/app/build/outputs/apk/release/app-release-unsigned.apk"
+          if [ ! -f "$APK_PATH" ]; then
+            APK_PATH="android/app/build/outputs/apk/release/app-release.apk"
+          fi
+          if [ ! -f "$APK_PATH" ]; then
+            echo "ERROR: No se generó APK release"
+            exit 1
+          fi
+          ls -lh "$APK_PATH"
+
+      - name: Subir APK Debug como artifact
+        if: inputs.build_type != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacut-2d-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+
+      - name: Subir APK Release como artifact
+        if: inputs.build_type == 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: capacut-2d-release-apk
+          path: android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="system">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#121318">
+  <title>CapaCut 2D</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="stylesheet" href="./css/variables.css">
+  <link rel="stylesheet" href="./css/base.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- VISTA 1: PROYECTOS -->
+    <section id="view-projects" class="view is-active" aria-label="Proyectos">
+      <header class="top-bar">
+        <div class="top-bar__title-group">
+          <h1 class="top-bar__title">CapaCut 2D</h1>
+          <span class="top-bar__subtitle">Capas PNG para animación 2D</span>
+        </div>
+        <div class="top-bar__actions">
+          <button type="button" id="btn-import-backup" class="icon-btn" aria-label="Importar respaldo">
+            <span class="icon-glyph">↓</span>
+          </button>
+          <button type="button" class="icon-btn" data-nav="settings" aria-label="Ajustes">
+            <span class="icon-glyph">⚙</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="view-body projects-body">
+        <div id="projects-empty" class="empty-state">
+          <div class="empty-state__icon">✂</div>
+          <h2 class="empty-state__title">Sin proyectos todavía</h2>
+          <p class="empty-state__desc">Carga una imagen desde tu galería para empezar a recortarla con pincel en capas PNG transparentes.</p>
+          <div class="empty-actions">
+            <button type="button" id="btn-empty-create" class="btn btn--primary">Nuevo proyecto</button>
+            <button type="button" id="btn-empty-import" class="btn btn--secondary">Importar respaldo</button>
+          </div>
+        </div>
+        <div id="projects-grid" class="projects-grid" hidden></div>
+      </main>
+
+      <button type="button" id="btn-new-project-fab" class="fab" aria-label="Crear proyecto">
+        <span class="fab__icon">+</span>
+        <span class="fab__label">Nuevo</span>
+      </button>
+      <input type="file" id="file-project-input" accept="image/png,image/jpeg,image/webp" hidden>
+      <input type="file" id="file-backup-input" accept=".json,.capacut.json,application/json" hidden>
+    </section>
+
+    <!-- VISTA 2: EDITOR -->
+    <section id="view-editor" class="view" aria-label="Editor de capas">
+      <header class="top-bar top-bar--compact">
+        <button type="button" id="btn-back-projects" class="icon-btn" data-nav="projects" aria-label="Volver a proyectos">
+          <span class="icon-glyph">←</span>
+        </button>
+        <div class="top-bar__title-group">
+          <h2 id="editor-project-name" class="top-bar__title top-bar__title--sm">Proyecto</h2>
+          <span id="editor-meta" class="top-bar__subtitle">1024×1024 · 1 capa</span>
+        </div>
+        <div class="top-bar__actions">
+          <button type="button" id="btn-undo" class="icon-btn" aria-label="Deshacer" disabled>
+            <span class="icon-glyph">↶</span>
+          </button>
+          <button type="button" id="btn-redo" class="icon-btn" aria-label="Rehacer" disabled>
+            <span class="icon-glyph">↷</span>
+          </button>
+          <button type="button" id="btn-open-export" class="icon-btn icon-btn--accent" aria-label="Exportar PNG">
+            <span class="icon-glyph">↑</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="editor-stage">
+        <div id="canvas-viewport" class="canvas-viewport checker-bg">
+          <div id="canvas-transform-layer" class="canvas-transform-layer">
+            <canvas id="editor-canvas" width="512" height="512"></canvas>
+          </div>
+          <div id="loupe-indicator" class="loupe" aria-hidden="true"></div>
+          <div class="hud-pills">
+            <button type="button" id="btn-reset-zoom" class="hud-pill hud-pill--btn" title="Restablecer zoom">100%</button>
+            <span id="hud-tool" class="hud-pill">Pincel cortar</span>
+          </div>
+        </div>
+
+        <!-- PANEL PLEGABLE DE CAPAS -->
+        <aside id="layers-sheet" class="layers-sheet is-collapsed" aria-label="Capas">
+          <button type="button" id="btn-toggle-layers" class="layers-sheet__handle">
+            <span class="layers-sheet__grip"></span>
+            <span class="layers-sheet__summary">Capas (<span id="layers-count">1</span>)</span>
+            <span class="layers-sheet__chevron">⌃</span>
+          </button>
+          <div class="layers-sheet__content">
+            <div class="layers-toolbar">
+              <button type="button" id="btn-add-layer" class="chip-btn">+ Nueva capa</button>
+              <button type="button" id="btn-dup-layer" class="chip-btn">Duplicar</button>
+              <button type="button" id="btn-trim-edge" class="chip-btn">Refinar borde</button>
+              <button type="button" id="btn-del-layer" class="chip-btn chip-btn--danger">Eliminar</button>
+            </div>
+            <ul id="layers-list" class="layers-list"></ul>
+          </div>
+        </aside>
+      </main>
+
+      <!-- BARRA DE HERRAMIENTAS INFERIOR -->
+      <nav class="tool-dock" aria-label="Herramientas de recorte">
+        <button type="button" class="tool-btn is-active" data-tool="erase">
+          <span class="tool-btn__icon">◐</span>
+          <span class="tool-btn__label">Cortar</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="restore">
+          <span class="tool-btn__icon">◑</span>
+          <span class="tool-btn__label">Restaurar</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="lasso">
+          <span class="tool-btn__icon">◇</span>
+          <span class="tool-btn__label">Lazo</span>
+        </button>
+        <button type="button" class="tool-btn" data-tool="mask">
+          <span class="tool-btn__icon">▣</span>
+          <span class="tool-btn__label">Máscara</span>
+        </button>
+        <button type="button" id="btn-brush-settings" class="tool-btn" data-action="brush-settings">
+          <span class="tool-btn__icon">•••</span>
+          <span class="tool-btn__label">Pincel</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- VISTA 3: AJUSTES -->
+    <section id="view-settings" class="view" aria-label="Ajustes">
+      <header class="top-bar top-bar--compact">
+        <button type="button" class="icon-btn" data-nav="projects" aria-label="Volver">
+          <span class="icon-glyph">←</span>
+        </button>
+        <div class="top-bar__title-group">
+          <h2 class="top-bar__title top-bar__title--sm">Ajustes</h2>
+        </div>
+      </header>
+
+      <main class="view-body settings-body">
+        <div class="card">
+          <h3 class="card__title">Apariencia</h3>
+          <div class="segmented" role="group" aria-label="Tema de la aplicación">
+            <button type="button" class="segmented__btn" data-theme-value="system">Sistema</button>
+            <button type="button" class="segmented__btn" data-theme-value="dark">Oscuro</button>
+            <button type="button" class="segmented__btn" data-theme-value="light">Claro</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card__title">Espacio de trabajo 2D</h3>
+          <label class="field-row">
+            <span>Límite de historial (pasos)</span>
+            <select id="setting-history-limit" class="select-control">
+              <option value="10">10 pasos</option>
+              <option value="20" selected>20 pasos</option>
+              <option value="35">35 pasos</option>
+            </select>
+          </label>
+          <label class="field-row">
+            <span>Lupa táctil de precisión</span>
+            <input type="checkbox" id="setting-loupe" class="toggle-control" checked>
+          </label>
+        </div>
+
+        <div class="card">
+          <h3 class="card__title">Información</h3>
+          <p class="card__text">CapaCut 2D v0.4.0 · Procesamiento 100 % local sin conexión. Compatible con flujos de animación 2D.</p>
+        </div>
+      </main>
+    </section>
+
+    <!-- HOJA MODAL: AJUSTES DE PINCEL -->
+    <div id="brush-modal" class="modal-backdrop" hidden>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="brush-modal-title">
+        <div class="modal-sheet__header">
+          <h3 id="brush-modal-title">Ajustes de pincel</h3>
+          <button type="button" class="icon-btn" data-close-modal="brush-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-sheet__body">
+          <label class="slider-row">
+            <span>Tamaño: <strong id="brush-size-val">28 px</strong></span>
+            <input type="range" id="brush-size" min="2" max="140" value="28">
+          </label>
+          <label class="slider-row">
+            <span>Suavizado de borde: <strong id="brush-soft-val">20 %</strong></span>
+            <input type="range" id="brush-soft" min="0" max="100" value="20">
+          </label>
+          <label class="slider-row">
+            <span>Opacidad: <strong id="brush-opacity-val">100 %</strong></span>
+            <input type="range" id="brush-opacity" min="5" max="100" value="100">
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: EXPORTACIÓN -->
+    <div id="export-modal" class="modal-backdrop" hidden>
+      <div class="modal-sheet" role="dialog" aria-modal="true" aria-labelledby="export-modal-title">
+        <div class="modal-sheet__header">
+          <h3 id="export-modal-title">Exportar capas PNG</h3>
+          <button type="button" class="icon-btn" data-close-modal="export-modal" aria-label="Cerrar">✕</button>
+        </div>
+        <div class="modal-sheet__body">
+          <p class="card__text">Exporta capas transparentes o metadatos listos para animación 2D.</p>
+          <div class="export-actions">
+            <button type="button" id="btn-export-active-png" class="btn btn--primary">Descargar capa activa (PNG)</button>
+            <button type="button" id="btn-export-all-png" class="btn btn--secondary">Descargar todas las visibles (PNG)</button>
+            <button type="button" id="btn-export-pivots-json" class="btn btn--secondary">Descargar pivots / rig (JSON)</button>
+            <button type="button" id="btn-export-backup" class="btn btn--secondary">Exportar respaldo (.capacut.json)</button>
+          </div>
+          <p id="export-status" class="status-note" role="status"></p>
+        </div>
+      </div>
+    </div>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  </div>
+
+  <script src="./js/theme.js"></script>
+  <script src="./js/router.js"></script>
+  <script src="./js/storage/db.js"></script>
+  <script src="./js/engine/history-manager.js"></script>
+  <script src="./js/engine/layer-manager.js"></script>
+  <script src="./js/engine/brush-engine.js"></script>
+  <script src="./js/engine/exporter.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
