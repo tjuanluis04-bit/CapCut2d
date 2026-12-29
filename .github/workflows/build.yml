@@ -35,7 +35,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
-          cache: "npm"
 
       - name: Configurar JDK 21 para Android
         uses: actions/setup-java@v4
@@ -47,7 +46,7 @@ jobs:
         uses: android-actions/setup-android@v3
 
       - name: Instalar dependencias del proyecto
-        run: npm ci --no-audit --no-fund
+        run: npm install --no-audit --no-fund
 
       - name: Preparar plataforma Android con Capacitor
         run: |
